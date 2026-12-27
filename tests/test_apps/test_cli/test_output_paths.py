@@ -56,6 +56,46 @@ def test_report_cannot_replace_input(tmp_path, capsys, command, alias):
     assert [config.read_bytes(), program.read_bytes()] == inputs
 
 
+@pytest.mark.parametrize("command", ["run", "batch"])
+@pytest.mark.parametrize("parent", ["missing", "file"])
+def test_report_folder_is_checked_before_any_test_runs(
+    tmp_path, capsys, command, parent
+):
+    config, program = _suite(tmp_path)
+    marker = tmp_path / "ran"
+    program.write_text(f"open({str(marker)!r}, 'w').close()\nprint('ok')")
+    folder = tmp_path / "reports"
+    if parent == "file":
+        folder.write_text("")
+    args = [command, str(config), "-f", "json", "-o", str(folder / "hw.json")]
+    if command == "batch":
+        args.append(str(program))
+    assert main(args) == 1
+    err = capsys.readouterr().err
+    assert f"'{folder}' does not exist" in err
+    assert len(err.splitlines()) == 1
+    assert not marker.exists()
+    assert not folder.is_dir()
+
+
+@pytest.mark.parametrize("command", ["run", "batch"])
+def test_report_accepts_a_bare_file_name(tmp_path, monkeypatch, command):
+    config, program = _suite(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    args = [command, str(config), "-f", "json", "-o", "report.json"]
+    if command == "batch":
+        args.append(str(program))
+    assert main(args) == 0
+    assert json.loads((tmp_path / "report.json").read_text())
+
+
+def test_export_still_creates_its_folder(tmp_path):
+    config, _ = _suite(tmp_path)
+    folder = tmp_path / "new" / "folder"
+    assert main(["export", str(config), "-o", str(folder)]) == 0
+    assert any(folder.iterdir())
+
+
 def test_export_detects_collisions_before_writing(tmp_path, capsys):
     first, _ = _suite(tmp_path / "first")
     second, _ = _suite(tmp_path / "second")

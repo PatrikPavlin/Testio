@@ -21,6 +21,8 @@ def check_output_paths(outputs: Iterable[Path], inputs: Iterable[Path]) -> bool:
         for path in outputs:
             if path.is_dir():
                 raise ValueError(f"Output '{path}' is a directory.")
+            if not path.parent.is_dir():
+                raise ValueError(f"Output folder '{path.parent}' does not exist.")
             key = _identity(path)
             if key in targets:
                 raise ValueError(f"Multiple outputs would write to '{path}'.")
